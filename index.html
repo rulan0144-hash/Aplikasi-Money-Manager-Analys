@@ -1,0 +1,189 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Dompet Insight — Realbyte Analyzer</title>
+  <link rel="stylesheet" href="styles.css" />
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.9/dist/chart.umd.min.js"></script>
+</head>
+<body>
+  <header class="app-header">
+    <div>
+      <p class="eyebrow">Personal Finance Analyzer</p>
+      <h1>Dompet Insight</h1>
+      <p class="subtitle">Import data Realbyte, normalisasi transfer, pisahkan investasi & PayLater, lalu lihat dashboard keuangan pribadi.</p>
+    </div>
+    <div class="header-card">
+      <span>Privasi</span>
+      <strong>Diproses di browser</strong>
+      <small>File Excel tidak dikirim ke server aplikasi ini.</small>
+    </div>
+  </header>
+
+  <main>
+    <section class="panel upload-panel">
+      <div>
+        <h2>1. Upload file Realbyte</h2>
+        <p>Pakai export Excel dari Money Manager / Realbyte. Kolom yang dicari: Tanggal, Aset, Kategori, Sub kategori, Catatan, IDR, Pendapatan/Pengeluaran.</p>
+      </div>
+      <label class="file-box" for="fileInput">
+        <input id="fileInput" type="file" accept=".xlsx,.xls,.csv" />
+        <span>📥 Pilih file Excel/CSV</span>
+        <small id="fileName">Belum ada file dipilih</small>
+      </label>
+    </section>
+
+    <section class="panel rules-panel">
+      <div class="section-title-row">
+        <div>
+          <h2>2. Aturan normalisasi</h2>
+          <p>Aturan ini dibuat khusus dari catatan kamu: kembalian kas, investasi/IPO/BTC, dan ShopeePay/PayLater.</p>
+        </div>
+        <button id="resetRulesBtn" class="btn secondary">Reset aturan</button>
+      </div>
+
+      <div class="rules-grid">
+        <label>
+          Kata kunci investasi
+          <textarea id="investmentKeywords" rows="3"></textarea>
+        </label>
+        <label>
+          Kata kunci IPO refund / penjatahan
+          <textarea id="ipoRefundKeywords" rows="3"></textarea>
+        </label>
+        <label>
+          Kata kunci PayLater
+          <textarea id="paylaterKeywords" rows="3"></textarea>
+        </label>
+        <label>
+          Pasangan uang kertas → receh
+          <textarea id="cashChangeKeywords" rows="3"></textarea>
+        </label>
+      </div>
+      <p class="hint">Pisahkan kata kunci dengan koma. Contoh: <code>ipo, refund, penjatahan</code>.</p>
+    </section>
+
+    <section id="dashboard" class="dashboard hidden">
+      <section class="panel summary-panel">
+        <div class="section-title-row">
+          <div>
+            <h2>Dashboard</h2>
+            <p id="periodText">Periode data akan muncul setelah upload.</p>
+          </div>
+          <div class="actions">
+            <button id="downloadNormalizedBtn" class="btn">Export Normalized CSV</button>
+            <button id="downloadMonthlyBtn" class="btn secondary">Export Monthly CSV</button>
+          </div>
+        </div>
+
+        <div class="kpi-grid">
+          <article class="kpi-card">
+            <span>Pendapatan asli</span>
+            <strong id="kpiIncome">Rp0</strong>
+            <small>Non-transfer</small>
+          </article>
+          <article class="kpi-card">
+            <span>Pengeluaran asli</span>
+            <strong id="kpiExpense">Rp0</strong>
+            <small>Non-transfer</small>
+          </article>
+          <article class="kpi-card">
+            <span>Surplus / defisit</span>
+            <strong id="kpiNet">Rp0</strong>
+            <small>Pendapatan - pengeluaran</small>
+          </article>
+          <article class="kpi-card">
+            <span>Saving rate</span>
+            <strong id="kpiSavingRate">0%</strong>
+            <small>Surplus / pendapatan</small>
+          </article>
+          <article class="kpi-card">
+            <span>Transfer dikecualikan</span>
+            <strong id="kpiTransfer">Rp0</strong>
+            <small>Tidak dihitung expense</small>
+          </article>
+          <article class="kpi-card">
+            <span>PayLater terdeteksi</span>
+            <strong id="kpiPaylater">Rp0</strong>
+            <small>Akrual + pelunasan</small>
+          </article>
+          <article class="kpi-card">
+            <span>Investasi terdeteksi</span>
+            <strong id="kpiInvestment">Rp0</strong>
+            <small>Transfer, refund, income</small>
+          </article>
+          <article class="kpi-card">
+            <span>Financial score</span>
+            <strong id="kpiScore">0/100</strong>
+            <small>Skor sederhana</small>
+          </article>
+        </div>
+      </section>
+
+      <section class="charts-grid">
+        <article class="panel chart-card">
+          <h3>Tren bulanan</h3>
+          <canvas id="monthlyChart"></canvas>
+        </article>
+        <article class="panel chart-card">
+          <h3>Top kategori pengeluaran</h3>
+          <canvas id="expenseChart"></canvas>
+        </article>
+      </section>
+
+      <section class="table-grid">
+        <article class="panel">
+          <h3>Ringkasan normalisasi</h3>
+          <div class="table-wrap">
+            <table id="classificationTable"></table>
+          </div>
+        </article>
+        <article class="panel">
+          <h3>Top pengeluaran</h3>
+          <div class="table-wrap">
+            <table id="topExpenseTable"></table>
+          </div>
+        </article>
+      </section>
+
+      <section class="table-grid">
+        <article class="panel">
+          <h3>Ledger PayLater</h3>
+          <p class="hint">Transaksi lama berbasis kas dan transaksi baru berbasis akrual bisa bercampur. Cek manual baris yang nominalnya besar.</p>
+          <div class="table-wrap">
+            <table id="paylaterTable"></table>
+          </div>
+        </article>
+        <article class="panel">
+          <h3>Ledger investasi</h3>
+          <p class="hint">Setoran/beli/jual aset investasi dianggap asset movement. Laba hanya dari capital gain, dividen, bonus warrant, atau catatan income.</p>
+          <div class="table-wrap">
+            <table id="investmentTable"></table>
+          </div>
+        </article>
+      </section>
+
+      <section class="panel">
+        <h3>Data transaksi ternormalisasi</h3>
+        <div class="filter-row">
+          <input id="searchInput" type="search" placeholder="Cari kategori, akun, catatan, atau label..." />
+          <select id="classificationFilter">
+            <option value="">Semua klasifikasi</option>
+          </select>
+        </div>
+        <div class="table-wrap large-table">
+          <table id="normalizedTable"></table>
+        </div>
+      </section>
+    </section>
+  </main>
+
+  <footer>
+    <p>Dompet Insight v1 — dibuat untuk data Realbyte. Aturan normalisasi bisa kamu revisi sesuai kebiasaan pencatatan.</p>
+  </footer>
+
+  <script src="app.js"></script>
+</body>
+</html>
